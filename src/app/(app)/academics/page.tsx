@@ -6,6 +6,7 @@ import {
   BookOpen,
   Download,
   FileText,
+  GraduationCap,
   Pin,
   Search,
   Star,
@@ -19,7 +20,13 @@ import { Dialog } from "@/components/ui/dialog";
 import { EmptyState, Skeleton } from "@/components/ui/feedback";
 import { FileUploadBox } from "@/components/shared/file-upload";
 import { ReportDialog } from "@/components/shared/report-dialog";
-import { ACADEMIC_RESOURCE_TYPES } from "@/lib/constants";
+import {
+  ACADEMIC_RESOURCE_TYPES,
+  ACADEMIC_YEARS,
+  ALL_BRANCHES,
+  BRANCHES_BY_COURSE,
+  COURSE_OPTIONS,
+} from "@/lib/constants";
 import { formatBytes, formatEnumLabel, formatRelativeTime } from "@/lib/utils";
 
 interface ResourceItem {
@@ -33,7 +40,15 @@ interface ResourceItem {
   avgRating: number | null;
   ratingsCount: number;
   verificationStatus: string;
-  subject: { subjectCode: string; subjectName: string; semester: number; branch: string; university: { shortName: string | null; name: string } };
+  subject: {
+    subjectCode: string;
+    subjectName: string;
+    course: string;
+    branch: string;
+    academicYear: number;
+    semester: number;
+    university: { shortName: string | null; name: string };
+  };
   uploader: { fullName: string };
 }
 
@@ -51,18 +66,32 @@ interface SubjectRef {
   id: string;
   subjectCode: string;
   subjectName: string;
+  course: string;
+  branch: string;
+  academicYear: number;
   semester: number;
+}
+
+interface StudentProfileMeta {
+  course: string | null;
+  branch: string | null;
+  academicYear: number | null;
 }
 
 export default function AcademicsPage() {
   const [resources, setResources] = useState<ResourceItem[]>([]);
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [subjects, setSubjects] = useState<SubjectRef[]>([]);
+  const [profile, setProfile] = useState<StudentProfileMeta | null>(null);
   const [loading, setLoading] = useState(true);
 
   const [q, setQ] = useState("");
-  const [type, setType] = useState("");
+  const [course, setCourse] = useState("");
+  const [branch, setBranch] = useState("");
+  const [academicYear, setAcademicYear] = useState("");
   const [semester, setSemester] = useState("");
+  const [type, setType] = useState("");
+  const [matchedProfile, setMatchedProfile] = useState(false);
 
   // Upload dialog
   const [uploadOpen, setUploadOpen] = useState(false);
@@ -76,31 +105,47 @@ export default function AcademicsPage() {
   const [copyrightAttested, setCopyrightAttested] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
+  const availableBranches = course ? BRANCHES_BY_COURSE[course] ?? ALL_BRANCHES : ALL_BRANCHES;
+
   const loadResources = useCallback(async () => {
     setLoading(true);
     try {
       const p = new URLSearchParams();
       if (q.trim()) p.set("q", q.trim());
-      if (type) p.set("type", type);
+      if (course) p.set("course", course);
+      if (branch) p.set("branch", branch);
+      if (academicYear) p.set("academicYear", academicYear);
       if (semester) p.set("semester", semester);
+      if (type) p.set("type", type);
       const res = await fetch(`/api/academics/resources?${p.toString()}`);
       const json = await res.json();
       if (json.ok) setResources(json.data.items);
     } finally {
       setLoading(false);
     }
-  }, [q, type, semester]);
+  }, [q, course, branch, academicYear, semester, type]);
 
   useEffect(() => {
     Promise.all([
       fetch("/api/reference").then((r) => r.json()),
       fetch("/api/academics/announcements").then((r) => r.json()),
-    ]).then(([rJson, aJson]) => {
+      fetch("/api/auth/me").then((r) => r.json()),
+    ]).then(([rJson, aJson, meJson]) => {
       if (rJson.ok) {
         setSubjects(rJson.data.subjects);
         if (rJson.data.subjects[0]) setSubjectId(rJson.data.subjects[0].id);
       }
       if (aJson.ok) setAnnouncements(aJson.data.items);
+      if (meJson.ok && meJson.data.user) {
+        const u = meJson.data.user;
+        if (u.course || u.branch || u.academicYear) {
+          setProfile({
+            course: u.course ?? null,
+            branch: u.branch ?? null,
+            academicYear: u.academicYear ?? null,
+          });
+        }
+      }
     });
   }, []);
 
@@ -108,6 +153,33 @@ export default function AcademicsPage() {
     const t = setTimeout(loadResources, 150);
     return () => clearTimeout(t);
   }, [loadResources]);
+
+  function applyMyProfileFilter() {
+    if (!profile) return;
+    if (matchedProfile) {
+      setCourse("");
+      setBranch("");
+      setAcademicYear("");
+      setSemester("");
+      setMatchedProfile(false);
+    } else {
+      setCourse(profile.course ?? "");
+      setBranch(profile.branch ?? "");
+      setAcademicYear(profile.academicYear ? String(profile.academicYear) : "");
+      setSemester("");
+      setMatchedProfile(true);
+    }
+  }
+
+  function clearFilters() {
+    setQ("");
+    setCourse("");
+    setBranch("");
+    setAcademicYear("");
+    setSemester("");
+    setType("");
+    setMatchedProfile(false);
+  }
 
   async function submitResource(e: React.FormEvent) {
     e.preventDefault();
@@ -167,13 +239,49 @@ export default function AcademicsPage() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Academic Resource Hub</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Verified PYQs, notes, lab manuals, and exam announcements. All uploads undergo staff review.
+            Filter verified PYQs, notes, syllabus & lab manuals by course, branch/stream, year, and semester.
           </p>
         </div>
         <Button size="sm" onClick={() => setUploadOpen(true)} className="gap-1.5">
           <Upload className="h-3.5 w-3.5" /> Upload PDF Resource
         </Button>
       </div>
+
+      {/* Personalized Course Banner */}
+      {profile && (
+        <button
+          type="button"
+          onClick={applyMyProfileFilter}
+          className={`flex w-full flex-wrap items-center justify-between gap-3 rounded-2xl border p-4 text-left transition-all cursor-pointer ${
+            matchedProfile
+              ? "border-primary bg-accent/60"
+              : "border-primary/25 bg-accent/25 hover:border-primary/50"
+          }`}
+        >
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/15 text-primary">
+              <GraduationCap className="h-5 w-5" />
+            </div>
+            <div>
+              <p className="text-sm font-semibold">
+                {matchedProfile ? "Showing resources for your profile" : "Tailor to my course & year"}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {[
+                  profile.course,
+                  profile.branch,
+                  profile.academicYear ? `Year ${profile.academicYear}` : null,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
+            </div>
+          </div>
+          <Badge variant={matchedProfile ? "default" : "outline"}>
+            {matchedProfile ? "Active · Show All" : "Apply My Filters"}
+          </Badge>
+        </button>
+      )}
 
       {/* Announcements */}
       {announcements.length > 0 && (
@@ -201,42 +309,107 @@ export default function AcademicsPage() {
         </div>
       )}
 
-      {/* Filters */}
+      {/* Filters: Search + Course + Branch/Stream + Year + Semester + Material Type */}
       <Card>
-        <CardContent className="grid gap-3 pt-5 sm:grid-cols-3">
-          <div className="relative">
-            <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-            <Input
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              placeholder="Search subject name or code (e.g. BCS301)…"
-              className="pl-9"
-            />
+        <CardContent className="space-y-3 pt-5">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="relative">
+              <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+              <Input
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                placeholder="Search subject name or code (e.g. BCS301)…"
+                className="pl-9"
+              />
+            </div>
+            <Select
+              aria-label="Course"
+              value={course}
+              onChange={(e) => {
+                setCourse(e.target.value);
+                setBranch("");
+                setMatchedProfile(false);
+              }}
+            >
+              <option value="">All courses (B.Tech, BCA, BBA, MBA…)</option>
+              {COURSE_OPTIONS.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </Select>
+            <Select
+              aria-label="Branch or Stream"
+              value={branch}
+              onChange={(e) => {
+                setBranch(e.target.value);
+                setMatchedProfile(false);
+              }}
+            >
+              <option value="">All branches / streams</option>
+              {availableBranches.map((b) => (
+                <option key={b} value={b}>
+                  {b}
+                </option>
+              ))}
+            </Select>
           </div>
-          <Select value={type} onChange={(e) => setType(e.target.value)}>
-            <option value="">All material types</option>
-            {ACADEMIC_RESOURCE_TYPES.map((t) => (
-              <option key={t.value} value={t.value}>{t.label}</option>
-            ))}
-          </Select>
-          <Select value={semester} onChange={(e) => setSemester(e.target.value)}>
-            <option value="">All semesters</option>
-            {[1, 2, 3, 4, 5, 6, 7, 8].map((s) => (
-              <option key={s} value={String(s)}>Semester {s}</option>
-            ))}
-          </Select>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <Select
+              aria-label="Academic Year"
+              value={academicYear}
+              onChange={(e) => {
+                setAcademicYear(e.target.value);
+                setMatchedProfile(false);
+              }}
+            >
+              <option value="">All years</option>
+              {ACADEMIC_YEARS.map((y) => (
+                <option key={y.value} value={String(y.value)}>
+                  {y.label}
+                </option>
+              ))}
+            </Select>
+            <Select
+              aria-label="Semester"
+              value={semester}
+              onChange={(e) => setSemester(e.target.value)}
+            >
+              <option value="">All semesters</option>
+              {[1, 2, 3, 4, 5, 6, 7, 8].map((s) => (
+                <option key={s} value={String(s)}>
+                  Semester {s}
+                </option>
+              ))}
+            </Select>
+            <Select aria-label="Material Type" value={type} onChange={(e) => setType(e.target.value)}>
+              <option value="">All material types</option>
+              {ACADEMIC_RESOURCE_TYPES.map((t) => (
+                <option key={t.value} value={t.value}>
+                  {t.label}
+                </option>
+              ))}
+            </Select>
+          </div>
         </CardContent>
       </Card>
 
       {loading ? (
         <div className="grid gap-4 md:grid-cols-2">
-          {[1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-36 rounded-2xl" />)}
+          {[1, 2, 3, 4].map((i) => (
+            <Skeleton key={i} className="h-36 rounded-2xl" />
+          ))}
         </div>
       ) : resources.length === 0 ? (
         <EmptyState
           icon={<BookOpen className="h-5 w-5" />}
           title="No verified resources match your filter"
-          description="Try another subject code or upload legally shareable study notes."
+          description="Try clearing Course/Branch/Year filters or upload legally shareable study notes."
+          action={
+            <Button variant="outline" size="sm" onClick={clearFilters}>
+              Show all resources
+            </Button>
+          }
         />
       ) : (
         <div className="grid gap-4 md:grid-cols-2">
@@ -246,17 +419,23 @@ export default function AcademicsPage() {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <Badge variant="default">{formatEnumLabel(r.resourceType)}</Badge>
+                    <Badge variant="outline">
+                      {r.subject.course} · {r.subject.branch}
+                    </Badge>
+                    <Badge variant="secondary">
+                      Yr {r.subject.academicYear} · Sem {r.subject.semester}
+                    </Badge>
                     <Badge variant="outline">{r.subject.subjectCode}</Badge>
-                    <Badge variant="secondary">Sem {r.subject.semester}</Badge>
                   </div>
                   <ReportDialog targetType="ACADEMIC_RESOURCE" targetId={r.id} label="Report" />
                 </div>
-                <CardTitle className="text-sm pt-1 flex items-start gap-2">
+                <CardTitle className="flex items-start gap-2 pt-1 text-sm">
                   <FileText className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
                   {r.title}
                 </CardTitle>
                 <CardDescription>
-                  {r.subject.subjectName} · {r.subject.university.shortName || r.subject.university.name}
+                  {r.subject.subjectName} ·{" "}
+                  {r.subject.university.shortName || r.subject.university.name}
                   {r.examYear ? ` · ${r.examYear}` : ""}
                 </CardDescription>
               </CardHeader>
@@ -299,31 +478,45 @@ export default function AcademicsPage() {
       >
         <form onSubmit={submitResource} className="space-y-4">
           <div className="space-y-1">
-            <Label>Subject</Label>
+            <Label>Course / Branch / Subject</Label>
             <Select value={subjectId} onChange={(e) => setSubjectId(e.target.value)}>
               {subjects.map((s) => (
                 <option key={s.id} value={s.id}>
-                  Sem {s.semester} · {s.subjectCode} — {s.subjectName}
+                  {s.course} {s.branch} · Yr {s.academicYear} Sem {s.semester} · {s.subjectCode} —{" "}
+                  {s.subjectName}
                 </option>
               ))}
             </Select>
           </div>
           <div className="space-y-1">
             <Label>Resource Title</Label>
-            <Input required value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g., BCS301 End-Sem PYQ 2025" />
+            <Input
+              required
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="e.g., BCS301 End-Sem PYQ 2025"
+            />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
               <Label>Type</Label>
               <Select value={resourceType} onChange={(e) => setResourceType(e.target.value)}>
                 {ACADEMIC_RESOURCE_TYPES.map((t) => (
-                  <option key={t.value} value={t.value}>{t.label}</option>
+                  <option key={t.value} value={t.value}>
+                    {t.label}
+                  </option>
                 ))}
               </Select>
             </div>
             <div className="space-y-1">
               <Label>Exam / Edition Year</Label>
-              <Input type="number" min={2000} max={2035} value={examYear} onChange={(e) => setExamYear(e.target.value)} />
+              <Input
+                type="number"
+                min={2000}
+                max={2035}
+                value={examYear}
+                onChange={(e) => setExamYear(e.target.value)}
+              />
             </div>
           </div>
           <div className="space-y-1">
@@ -351,8 +544,12 @@ export default function AcademicsPage() {
             I confirm that this material is my original work, open/publicly shareable, or university-released paper and does not infringe copyright.
           </label>
           <div className="flex justify-end gap-2">
-            <Button type="button" variant="outline" onClick={() => setUploadOpen(false)}>Cancel</Button>
-            <Button type="submit" isLoading={submitting}>Submit for Approval</Button>
+            <Button type="button" variant="outline" onClick={() => setUploadOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" isLoading={submitting}>
+              Submit for Approval
+            </Button>
           </div>
         </form>
       </Dialog>

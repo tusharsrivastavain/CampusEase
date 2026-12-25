@@ -45,10 +45,14 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    await createSession(profile.id, {
-      ipAddress: getClientIp(req),
-      userAgent: req.headers.get("user-agent"),
-    });
+    await createSession(
+      profile.id,
+      {
+        ipAddress: getClientIp(req),
+        userAgent: req.headers.get("user-agent"),
+      },
+      req
+    );
 
     await logAudit({
       actorId: profile.id,

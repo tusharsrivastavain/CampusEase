@@ -110,3 +110,36 @@ export const UPLOAD_LIMITS = {
   ALLOWED_IMAGE_TYPES: ["image/jpeg", "image/png", "image/webp"] as const,
   ALLOWED_DOC_TYPES: ["application/pdf"] as const,
 } as const;
+
+export const COURSE_OPTIONS = [
+  "B.Tech",
+  "BCA",
+  "BBA",
+  "B.Sc",
+  "B.Com",
+  "B.Pharm",
+  "MCA",
+  "MBA",
+] as const;
+
+export const BRANCHES_BY_COURSE: Record<string, readonly string[]> = {
+  "B.Tech": ["CSE", "IT", "AI & ML", "Data Science", "ECE", "EE", "ME", "CE"],
+  BCA: ["General", "Data Analytics", "Cyber Security", "Cloud Computing"],
+  BBA: ["General", "Finance", "Marketing", "International Business"],
+  "B.Sc": ["Computer Science", "Mathematics", "Physics", "Biotechnology"],
+  "B.Com": ["General", "Honours", "Banking & Finance"],
+  "B.Pharm": ["General"],
+  MCA: ["General", "AI & ML", "Cloud Computing"],
+  MBA: ["Finance", "Marketing", "HR", "Business Analytics", "Operations"],
+};
+
+export const ALL_BRANCHES = Array.from(
+  new Set(Object.values(BRANCHES_BY_COURSE).flat())
+);
+
+export const ACADEMIC_YEARS = [
+  { value: 1, label: "1st Year (Sem 1–2)" },
+  { value: 2, label: "2nd Year (Sem 3–4)" },
+  { value: 3, label: "3rd Year (Sem 5–6)" },
+  { value: 4, label: "4th Year (Sem 7–8)" },
+] as const;

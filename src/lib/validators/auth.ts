@@ -19,6 +19,13 @@ export const registerSchema = z.object({
     .regex(/^[0-9+\-\s]{10,15}$/, "Enter a valid phone number.")
     .optional()
     .or(z.literal("")),
+  collegeId: z.string().min(1).optional().or(z.literal("")).nullable(),
+  course: z.string().trim().max(80).optional().or(z.literal("")).nullable(),
+  branch: z.string().trim().max(80).optional().or(z.literal("")).nullable(),
+  academicYear: z.preprocess(
+    (val) => (val === "" || val === null || val === undefined ? undefined : val),
+    z.coerce.number().int().min(1).max(5).optional()
+  ),
 });
 
 export const loginSchema = z.object({

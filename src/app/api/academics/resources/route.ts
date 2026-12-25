@@ -38,14 +38,29 @@ export async function GET(req: NextRequest) {
       where.resourceType = resourceType as Prisma.EnumAcademicResourceTypeFilter;
     }
 
+    const subjectFilter: Prisma.AcademicSubjectWhereInput = {};
+
+    const course = sp.get("course")?.trim();
+    if (course) subjectFilter.course = { equals: course, mode: "insensitive" };
+
+    const branch = sp.get("branch")?.trim();
+    if (branch) subjectFilter.branch = { equals: branch, mode: "insensitive" };
+
+    const academicYear = Number(sp.get("academicYear"));
+    if (Number.isFinite(academicYear) && academicYear >= 1 && academicYear <= 5) {
+      subjectFilter.academicYear = academicYear;
+    }
+
     const semester = Number(sp.get("semester"));
     if (Number.isFinite(semester) && semester >= 1 && semester <= 8) {
-      where.subject = { ...(where.subject as object), semester };
+      subjectFilter.semester = semester;
     }
 
     const universityId = sp.get("universityId");
-    if (universityId) {
-      where.subject = { ...(where.subject as object), universityId };
+    if (universityId) subjectFilter.universityId = universityId;
+
+    if (Object.keys(subjectFilter).length > 0) {
+      where.subject = subjectFilter;
     }
 
     const [items, total] = await Promise.all([

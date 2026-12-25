@@ -24,12 +24,21 @@ export async function POST(req: NextRequest) {
     // Explicitly restrict self-registration to STUDENT or PROPERTY_OWNER (never ADMIN/MODERATOR)
     const assignedRole = parsed.accountType === "PROPERTY_OWNER" ? "PROPERTY_OWNER" : "STUDENT";
 
+    const hasAcademicDetails = Boolean(
+      assignedRole === "STUDENT" && parsed.course && parsed.branch && parsed.academicYear
+    );
+
     const profile = await db.profile.create({
       data: {
         email: parsed.email,
         passwordHash,
         fullName: parsed.fullName,
         phone: parsed.phone || null,
+        collegeId: assignedRole === "STUDENT" ? parsed.collegeId || null : null,
+        course: assignedRole === "STUDENT" ? parsed.course || null : null,
+        branch: assignedRole === "STUDENT" ? parsed.branch || null : null,
+        academicYear: assignedRole === "STUDENT" ? parsed.academicYear ?? null : null,
+        onboardingCompleted: hasAcademicDetails,
         emailVerified: false,
         roles: {
           create: { role: assignedRole },
@@ -39,6 +48,9 @@ export async function POST(req: NextRequest) {
         id: true,
         email: true,
         fullName: true,
+        course: true,
+        branch: true,
+        academicYear: true,
         emailVerified: true,
         onboardingCompleted: true,
         roles: { select: { role: true } },
@@ -66,10 +78,14 @@ export async function POST(req: NextRequest) {
       html: `<p>Welcome to <strong>CampusEase</strong>, ${profile.fullName}.</p><p>Please verify your email address:</p><p><a href="${verifyUrl}">Verify Email</a></p>`,
     });
 
-    await createSession(profile.id, {
-      ipAddress: getClientIp(req),
-      userAgent: req.headers.get("user-agent"),
-    });
+    await createSession(
+      profile.id,
+      {
+        ipAddress: getClientIp(req),
+        userAgent: req.headers.get("user-agent"),
+      },
+      req
+    );
 
     await logAudit({
       actorId: profile.id,

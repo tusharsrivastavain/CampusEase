@@ -28,9 +28,19 @@ export interface AuthenticatedUser {
   roles: AppRole[];
 }
 
+function shouldUseSecureCookie(req?: NextRequest): boolean {
+  if (req) {
+    const forwardedProto = req.headers.get("x-forwarded-proto")?.split(",")[0]?.trim();
+    if (forwardedProto) return forwardedProto === "https";
+    return req.nextUrl.protocol === "https:";
+  }
+  return (process.env.NEXT_PUBLIC_APP_URL ?? "").startsWith("https://");
+}
+
 export async function createSession(
   userId: string,
-  meta?: { ipAddress?: string | null; userAgent?: string | null }
+  meta?: { ipAddress?: string | null; userAgent?: string | null },
+  req?: NextRequest
 ): Promise<{ token: string; expiresAt: Date }> {
   const token = generateOpaqueToken(32);
   const tokenHash = hashToken(token);
@@ -50,7 +60,7 @@ export async function createSession(
   cookieStore.set(SESSION_COOKIE_NAME, token, {
     httpOnly: true,
     sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
+    secure: shouldUseSecureCookie(req),
     path: "/",
     expires: expiresAt,
   });
@@ -58,7 +68,7 @@ export async function createSession(
   return { token, expiresAt };
 }
 
-export async function destroySession(): Promise<void> {
+export async function destroySession(req?: NextRequest): Promise<void> {
   const cookieStore = await cookies();
   const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
   if (token) {
@@ -67,7 +77,7 @@ export async function destroySession(): Promise<void> {
   cookieStore.set(SESSION_COOKIE_NAME, "", {
     httpOnly: true,
     sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
+    secure: shouldUseSecureCookie(req),
     path: "/",
     maxAge: 0,
   });

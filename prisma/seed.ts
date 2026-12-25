@@ -743,6 +743,150 @@ async function main() {
     });
   }
 
+  // Backfill product images for seeded marketplace items (idempotent)
+  const marketplaceImageMap: Record<string, string> = {
+    STUDY_TABLE:
+      "https://images.unsplash.com/photo-1518455027359-f3f8164ba6bd?auto=format&fit=crop&w=900&q=80",
+    INDUCTION_COOKTOP:
+      "https://images.unsplash.com/photo-1556911220-bff31c812dba?auto=format&fit=crop&w=900&q=80",
+    COOLER:
+      "https://images.unsplash.com/photo-1585338107529-13afc5f02586?auto=format&fit=crop&w=900&q=80",
+    LAB_EQUIPMENT:
+      "https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&w=900&q=80",
+    CHAIR:
+      "https://images.unsplash.com/photo-1580480055273-228ff5388ef8?auto=format&fit=crop&w=900&q=80",
+    BOOKS:
+      "https://images.unsplash.com/photo-1495446815901-a7297e633e8d?auto=format&fit=crop&w=900&q=80",
+    ELECTRONICS:
+      "https://images.unsplash.com/photo-1496181133206-80ce9b88a853?auto=format&fit=crop&w=900&q=80",
+  };
+
+  const allItems = await prisma.marketplaceItem.findMany({
+    include: { images: { select: { id: true } } },
+  });
+  for (const item of allItems) {
+    if (item.images.length === 0) {
+      const url =
+        marketplaceImageMap[item.category] ??
+        "https://images.unsplash.com/photo-1524758631624-e2822e304c36?auto=format&fit=crop&w=900&q=80";
+      await prisma.marketplaceImage.create({
+        data: { itemId: item.id, url, sortOrder: 0 },
+      });
+    }
+  }
+
+  // Seed multi-course / multi-branch academic subjects & verified resources (idempotent)
+  const extraSubjects = [
+    { uni: aktu.id, course: "B.Tech", branch: "CSE", year: 1, sem: 1, code: "BAS101", name: "Engineering Physics" },
+    { uni: aktu.id, course: "B.Tech", branch: "IT", year: 2, sem: 3, code: "BIT301", name: "Object Oriented Programming with Java" },
+    { uni: aktu.id, course: "B.Tech", branch: "ECE", year: 2, sem: 3, code: "BEC301", name: "Electronic Devices & Circuits" },
+    { uni: aktu.id, course: "B.Tech", branch: "ME", year: 2, sem: 4, code: "BME401", name: "Applied Thermodynamics" },
+    { uni: shardaUni.id, course: "BCA", branch: "General", year: 1, sem: 2, code: "BCA201", name: "Database Concepts & SQL" },
+    { uni: shardaUni.id, course: "BBA", branch: "Finance", year: 2, sem: 3, code: "BBA301", name: "Corporate Financial Management" },
+    { uni: galgotiasUni.id, course: "MBA", branch: "Marketing", year: 1, sem: 1, code: "MBA101", name: "Marketing Management" },
+  ];
+
+  const extraSubjectMap: Record<string, { id: string; code: string; name: string; course: string; branch: string }> = {};
+  for (const s of extraSubjects) {
+    const subj = await prisma.academicSubject.upsert({
+      where: { universityId_subjectCode: { universityId: s.uni, subjectCode: s.code } },
+      update: { course: s.course, branch: s.branch, academicYear: s.year, semester: s.sem },
+      create: {
+        universityId: s.uni,
+        course: s.course,
+        branch: s.branch,
+        academicYear: s.year,
+        semester: s.sem,
+        subjectCode: s.code,
+        subjectName: s.name,
+      },
+    });
+    extraSubjectMap[s.code] = { id: subj.id, code: s.code, name: s.name, course: s.course, branch: s.branch };
+  }
+
+  const extraResources: {
+    code: string;
+    title: string;
+    type: "PYQ" | "NOTES" | "SYLLABUS" | "LAB_MANUAL";
+    year: number;
+    desc: string;
+  }[] = [
+    {
+      code: "BAS101",
+      title: "BAS101 Engineering Physics Unit 1–5 Formula Sheet",
+      type: "NOTES",
+      year: 2026,
+      desc: "Concise revision sheet for B.Tech 1st Year students covering optics, quantum mechanics, and lasers.",
+    },
+    {
+      code: "BIT301",
+      title: "BIT301 Core Java OOP Lab Manual & Viva Prep",
+      type: "LAB_MANUAL",
+      year: 2026,
+      desc: "Step-by-step lab programs with inheritance, interfaces, and exception handling exercises.",
+    },
+    {
+      code: "BEC301",
+      title: "BEC301 Electronic Devices PYQ Compilation (2024–25)",
+      type: "PYQ",
+      year: 2025,
+      desc: "Solved question bank outline covering diodes, BJTs, and MOSFET biasing circuits.",
+    },
+    {
+      code: "BME401",
+      title: "BME401 Applied Thermodynamics Syllabus & Notes",
+      type: "SYLLABUS",
+      year: 2026,
+      desc: "Updated unit-wise syllabus and key cycle derivations for 2nd-year ME students.",
+    },
+    {
+      code: "BCA201",
+      title: "BCA201 SQL Queries & Normalization Study Pack",
+      type: "NOTES",
+      year: 2026,
+      desc: "Practical SQL joins, indexing notes, and 1NF–BCNF examples for BCA Sem 2.",
+    },
+    {
+      code: "BBA301",
+      title: "BBA301 Corporate Finance Mid-Sem & End-Sem PYQ",
+      type: "PYQ",
+      year: 2025,
+      desc: "Capital budgeting, NPV/IRR, and ratio analysis practice questions.",
+    },
+    {
+      code: "MBA101",
+      title: "MBA101 Marketing Management Case Study Notes",
+      type: "NOTES",
+      year: 2026,
+      desc: "STP framework, 4Ps, and consumer behavior summaries for MBA 1st Year.",
+    },
+  ];
+
+  for (const r of extraResources) {
+    const subj = extraSubjectMap[r.code];
+    if (!subj) continue;
+    const exists = await prisma.academicResource.findFirst({ where: { title: r.title } });
+    if (!exists) {
+      await prisma.academicResource.create({
+        data: {
+          subjectId: subj.id,
+          uploaderId: studentA.id,
+          approvedById: admin.id,
+          title: r.title,
+          description: r.desc,
+          resourceType: r.type,
+          examYear: r.year,
+          fileUrl: `/api/academics/sample-pdf/${r.code.toLowerCase()}`,
+          fileSizeBytes: 286720,
+          copyrightAttested: true,
+          verificationStatus: "VERIFIED",
+          approvedAt: new Date(),
+          downloadsCount: 19,
+        },
+      });
+    }
+  }
+
   console.log("✅ CampusEase seed completed successfully.");
   console.log(`   Admin login:   ${adminEmail}`);
   console.log(`   Owner login:   owner@campusease.local`);

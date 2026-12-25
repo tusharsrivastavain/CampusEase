@@ -1,9 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useState, Suspense } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense } from "react";
+import { useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -11,7 +10,6 @@ import { Input, Label } from "@/components/ui/input";
 import { getSafeRedirectPath } from "@/lib/utils";
 
 function LoginForm() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -35,8 +33,8 @@ function LoginForm() {
       }
       toast.success(`Welcome back, ${json.data.user.fullName}!`);
       const next = getSafeRedirectPath(searchParams.get("next"), "/dashboard");
-      router.push(next);
-      router.refresh();
+      // Full navigation ensures middleware & server components immediately receive the new HttpOnly session cookie
+      window.location.assign(next);
     } catch {
       setError("Network error. Please try again.");
     } finally {
