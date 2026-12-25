@@ -1,0 +1,898 @@
+// CampusEase Normalized PostgreSQL Schema
+// Compatible with Supabase PostgreSQL and standard PostgreSQL 15+
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// =============================================================================
+// ENUMS
+// =============================================================================
+
+enum AppRole {
+  STUDENT
+  PROPERTY_OWNER
+  MODERATOR
+  ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum TokenType {
+  EMAIL_VERIFY
+  PASSWORD_RESET
+}
+
+enum AccommodationType {
+  PG
+  COLLEGE_HOSTEL
+  PRIVATE_HOSTEL
+  SHARED_FLAT
+  INDEPENDENT_ROOM
+  SHARED_ACCOMMODATION
+}
+
+enum GenderPreference {
+  ANY
+  MALE
+  FEMALE
+}
+
+enum FurnishingStatus {
+  FURNISHED
+  SEMI_FURNISHED
+  UNFURNISHED
+}
+
+enum ListingStatus {
+  DRAFT
+  PENDING_REVIEW
+  ACTIVE
+  PAUSED
+  REJECTED
+  REMOVED
+  SOLD
+  RENTED
+}
+
+enum VerificationStatus {
+  UNVERIFIED
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+enum MarketplaceIntent {
+  BUY
+  SELL
+  RENT
+  FREE
+}
+
+enum MarketplaceCategory {
+  STUDY_TABLE
+  CHAIR
+  MATTRESS
+  BED
+  INDUCTION_COOKTOP
+  COOLER
+  FAN
+  ELECTRONICS
+  BOOKS
+  LAB_EQUIPMENT
+  APPLIANCES
+  OTHER
+}
+
+enum ItemCondition {
+  LIKE_NEW
+  GOOD
+  FAIR
+  WELL_USED
+}
+
+enum OwnerApprovalStatus {
+  NOT_REQUESTED
+  PENDING_OWNER_APPROVAL
+  OWNER_APPROVED
+  DECLINED
+}
+
+enum TransactionType {
+  EXPENSE
+  INCOME
+}
+
+enum ExpenseCategory {
+  ACCOMMODATION
+  FOOD
+  TRANSPORTATION
+  ELECTRICITY
+  INTERNET
+  EDUCATION
+  SHOPPING
+  PERSONAL
+  ENTERTAINMENT
+  EMERGENCY
+  ALLOWANCE
+  SCHOLARSHIP
+  PART_TIME
+  OTHER
+}
+
+enum AcademicResourceType {
+  PYQ
+  NOTES
+  SYLLABUS
+  LAB_MANUAL
+  PRACTICAL_FILE
+  VIVA_QUESTIONS
+  STUDY_MATERIAL
+}
+
+enum CommunityPostType {
+  DISCUSSION
+  QUESTION
+  RECOMMENDATION
+  FOOD_SPOT
+  TRANSPORT
+  ESSENTIAL_SERVICE
+  COLLEGE_GROUP
+}
+
+enum SavedTargetType {
+  PROPERTY
+  MARKETPLACE_ITEM
+  ACADEMIC_RESOURCE
+}
+
+enum ReportTargetType {
+  PROPERTY
+  MARKETPLACE_ITEM
+  RELOCATION_POST
+  ACADEMIC_RESOURCE
+  COMMUNITY_POST
+  COMMUNITY_COMMENT
+  USER
+}
+
+enum ReportStatus {
+  OPEN
+  UNDER_REVIEW
+  RESOLVED
+  DISMISSED
+}
+
+enum NotificationType {
+  SYSTEM
+  ENQUIRY
+  APPROVAL
+  BUDGET_ALERT
+  MODERATION
+  ANNOUNCEMENT
+}
+
+enum ModerationTargetType {
+  USER
+  PROPERTY
+  MARKETPLACE_ITEM
+  RELOCATION_POST
+  ACADEMIC_RESOURCE
+  COMMUNITY_POST
+  COMMUNITY_COMMENT
+  REPORT
+}
+
+// =============================================================================
+// REFERENCE DATA (Cities, Localities, Universities, Colleges)
+// =============================================================================
+
+model City {
+  id        String     @id @default(cuid())
+  name      String
+  state     String
+  slug      String     @unique
+  isActive  Boolean    @default(true) @map("is_active")
+  createdAt DateTime   @default(now()) @map("created_at")
+  updatedAt DateTime   @updatedAt @map("updated_at")
+
+  localities     Locality[]
+  universities   University[]
+  colleges       College[]
+  properties     Property[]
+  items          MarketplaceItem[]
+  relocations    RelocationPost[]
+  communityPosts CommunityPost[]
+  profiles       Profile[]
+
+  @@index([isActive, name])
+  @@map("cities")
+}
+
+model Locality {
+  id        String   @id @default(cuid())
+  cityId    String   @map("city_id")
+  name      String
+  slug      String
+  latitude  Float?
+  longitude Float?
+  pincode   String?
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  city           City              @relation(fields: [cityId], references: [id], onDelete: Cascade)
+  properties     Property[]
+  items          MarketplaceItem[]
+  relocations    RelocationPost[]
+  communityPosts CommunityPost[]
+
+  @@unique([cityId, slug])
+  @@index([cityId, name])
+  @@map("localities")
+}
+
+model University {
+  id        String   @id @default(cuid())
+  cityId    String   @map("city_id")
+  name      String
+  shortName String?  @map("short_name")
+  slug      String   @unique
+  website   String?
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  city          City                   @relation(fields: [cityId], references: [id], onDelete: Restrict)
+  colleges      College[]
+  subjects      AcademicSubject[]
+  announcements AcademicAnnouncement[]
+
+  @@index([cityId])
+  @@map("universities")
+}
+
+model College {
+  id           String   @id @default(cuid())
+  cityId       String   @map("city_id")
+  universityId String   @map("university_id")
+  name         String
+  shortName    String?  @map("short_name")
+  slug         String   @unique
+  address      String?
+  latitude     Float?
+  longitude    Float?
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  city           City                   @relation(fields: [cityId], references: [id], onDelete: Restrict)
+  university     University             @relation(fields: [universityId], references: [id], onDelete: Restrict)
+  profiles       Profile[]
+  properties     Property[]
+  resources      AcademicResource[]
+  announcements  AcademicAnnouncement[]
+  communityPosts CommunityPost[]
+
+  @@index([cityId])
+  @@index([universityId])
+  @@map("colleges")
+}
+
+// =============================================================================
+// USERS, AUTH, ROLES & UPLOADS
+// =============================================================================
+
+model Profile {
+  id                     String             @id @default(cuid())
+  email                  String             @unique
+  passwordHash           String?            @map("password_hash")
+  emailVerified          Boolean            @default(false) @map("email_verified")
+  emailVerifiedAt        DateTime?          @map("email_verified_at")
+  supabaseUserId         String?            @unique @map("supabase_user_id")
+  fullName               String             @map("full_name")
+  phone                  String?
+  avatarUrl              String?            @map("avatar_url")
+  cityId                 String?            @map("city_id")
+  collegeId              String?            @map("college_id")
+  course                 String?
+  branch                 String?
+  academicYear           Int?               @map("academic_year")
+  preferredAccommodation AccommodationType? @map("preferred_accommodation")
+  monthlyBudget          Int?               @map("monthly_budget")
+  ownerVerified          Boolean            @default(false) @map("owner_verified")
+  ownerVerifiedAt        DateTime?          @map("owner_verified_at")
+  status                 UserStatus         @default(ACTIVE)
+  onboardingCompleted    Boolean            @default(false) @map("onboarding_completed")
+  createdAt              DateTime           @default(now()) @map("created_at")
+  updatedAt              DateTime           @updatedAt @map("updated_at")
+
+  city                  City?                  @relation(fields: [cityId], references: [id], onDelete: SetNull)
+  college               College?               @relation(fields: [collegeId], references: [id], onDelete: SetNull)
+  roles                 UserRole[]
+  sessions              Session[]
+  authTokens            AuthToken[]
+  uploads               UploadedFile[]
+  properties            Property[]
+  propertyEnquiries     PropertyEnquiry[]
+  propertyReviews       PropertyReview[]
+  marketplaceItems      MarketplaceItem[]
+  marketplaceEnquiries  MarketplaceEnquiry[]
+  savedListings         SavedListing[]
+  relocationPosts       RelocationPost[]
+  budgets               Budget[]
+  expenses              Expense[]
+  academicResources     AcademicResource[]     @relation("ResourceUploader")
+  approvedResources     AcademicResource[]     @relation("ResourceApprover")
+  resourceRatings       ResourceRating[]
+  academicAnnouncements AcademicAnnouncement[]
+  communityPosts        CommunityPost[]
+  communityComments     CommunityComment[]
+  reportsFiled          UserReport[]           @relation("ReportFiler")
+  notifications         Notification[]
+  moderationActions     ModerationAction[]
+  auditLogs             AuditLog[]
+
+  @@index([status, createdAt])
+  @@index([cityId])
+  @@index([collegeId])
+  @@map("profiles")
+}
+
+model UserRole {
+  id         String   @id @default(cuid())
+  userId     String   @map("user_id")
+  role       AppRole
+  assignedBy String?  @map("assigned_by")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  user Profile @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, role])
+  @@index([role])
+  @@map("user_roles")
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id")
+  tokenHash String   @unique @map("token_hash")
+  ipAddress String?  @map("ip_address")
+  userAgent String?  @map("user_agent")
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user Profile @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+model AuthToken {
+  id        String    @id @default(cuid())
+  userId    String    @map("user_id")
+  type      TokenType
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at")
+  usedAt    DateTime? @map("used_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  user Profile @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, type])
+  @@map("auth_tokens")
+}
+
+model UploadedFile {
+  id           String   @id @default(cuid())
+  ownerId      String   @map("owner_id")
+  originalName String   @map("original_name")
+  storageKey   String   @unique @map("storage_key")
+  provider     String   @default("local")
+  mimeType     String   @map("mime_type")
+  sizeBytes    Int      @map("size_bytes")
+  purpose      String
+  isPublic     Boolean  @default(true) @map("is_public")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  owner Profile @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@index([ownerId])
+  @@index([purpose])
+  @@map("uploaded_files")
+}
+
+// =============================================================================
+// MODULE A — SMART ACCOMMODATION FINDER
+// =============================================================================
+
+model Property {
+  id                  String             @id @default(cuid())
+  ownerId             String             @map("owner_id")
+  cityId              String             @map("city_id")
+  localityId          String             @map("locality_id")
+  nearestCollegeId    String?            @map("nearest_college_id")
+  distanceToCollegeKm Float?             @map("distance_to_college_km")
+  title               String
+  description         String
+  accommodationType   AccommodationType  @map("accommodation_type")
+  address             String
+  latitude            Float?
+  longitude           Float?
+  monthlyRent         Int                @map("monthly_rent")
+  securityDeposit     Int                @map("security_deposit")
+  brokerageAmount     Int                @default(0) @map("brokerage_amount")
+  brokerageNote       String?            @map("brokerage_note")
+  electricityCharges  String             @map("electricity_charges")
+  genderPreference    GenderPreference   @default(ANY) @map("gender_preference")
+  furnishing          FurnishingStatus   @default(FURNISHED)
+  foodAvailable       Boolean            @default(false) @map("food_available")
+  wifiAvailable       Boolean            @default(false) @map("wifi_available")
+  sharingCapacity     Int                @default(1) @map("sharing_capacity")
+  availableFrom       DateTime           @map("available_from")
+  status              ListingStatus      @default(PENDING_REVIEW)
+  verificationStatus  VerificationStatus @default(UNVERIFIED) @map("verification_status")
+  verifiedAt          DateTime?          @map("verified_at")
+  verifiedBy          String?            @map("verified_by")
+  contactPhone        String?            @map("contact_phone")
+  viewsCount          Int                @default(0) @map("views_count")
+  createdAt           DateTime           @default(now()) @map("created_at")
+  updatedAt           DateTime           @updatedAt @map("updated_at")
+
+  owner          Profile           @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  city           City              @relation(fields: [cityId], references: [id], onDelete: Restrict)
+  locality       Locality          @relation(fields: [localityId], references: [id], onDelete: Restrict)
+  nearestCollege College?          @relation(fields: [nearestCollegeId], references: [id], onDelete: SetNull)
+  images         PropertyImage[]
+  amenities      PropertyAmenity[]
+  enquiries      PropertyEnquiry[]
+  reviews        PropertyReview[]
+
+  @@index([status, verificationStatus])
+  @@index([cityId, localityId])
+  @@index([monthlyRent])
+  @@index([accommodationType, genderPreference])
+  @@index([ownerId])
+  @@map("properties")
+}
+
+model PropertyImage {
+  id         String   @id @default(cuid())
+  propertyId String   @map("property_id")
+  url        String
+  caption    String?
+  sortOrder  Int      @default(0) @map("sort_order")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+
+  @@index([propertyId, sortOrder])
+  @@map("property_images")
+}
+
+model PropertyAmenity {
+  id         String @id @default(cuid())
+  propertyId String @map("property_id")
+  name       String
+
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+
+  @@unique([propertyId, name])
+  @@map("property_amenities")
+}
+
+model PropertyEnquiry {
+  id           String    @id @default(cuid())
+  propertyId   String    @map("property_id")
+  senderId     String    @map("sender_id")
+  message      String
+  moveInDate   DateTime? @map("move_in_date")
+  contactPhone String?   @map("contact_phone")
+  ownerReply   String?   @map("owner_reply")
+  repliedAt    DateTime? @map("replied_at")
+  stayVerified Boolean   @default(false) @map("stay_verified")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  sender   Profile  @relation(fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([propertyId, createdAt])
+  @@index([senderId])
+  @@map("property_enquiries")
+}
+
+model PropertyReview {
+  id           String   @id @default(cuid())
+  propertyId   String   @map("property_id")
+  authorId     String   @map("author_id")
+  rating       Int
+  comment      String
+  stayVerified Boolean  @default(false) @map("stay_verified")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  author   Profile  @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@unique([propertyId, authorId])
+  @@index([propertyId])
+  @@map("property_reviews")
+}
+
+// =============================================================================
+// MODULE B — STUDENT-TO-STUDENT MARKETPLACE
+// =============================================================================
+
+model MarketplaceItem {
+  id                String              @id @default(cuid())
+  sellerId          String              @map("seller_id")
+  cityId            String              @map("city_id")
+  localityId        String              @map("locality_id")
+  title             String
+  description       String
+  category          MarketplaceCategory
+  intent            MarketplaceIntent
+  condition         ItemCondition
+  price             Int                 @default(0)
+  rentPerMonth      Int?                @map("rent_per_month")
+  negotiable        Boolean             @default(true)
+  isLeavingCampus   Boolean             @default(false) @map("is_leaving_campus")
+  leavingDate       DateTime?           @map("leaving_date")
+  status            ListingStatus       @default(ACTIVE)
+  viewsCount        Int                 @default(0) @map("views_count")
+  createdAt         DateTime            @default(now()) @map("created_at")
+  updatedAt         DateTime            @updatedAt @map("updated_at")
+
+  seller    Profile              @relation(fields: [sellerId], references: [id], onDelete: Cascade)
+  city      City                 @relation(fields: [cityId], references: [id], onDelete: Restrict)
+  locality  Locality             @relation(fields: [localityId], references: [id], onDelete: Restrict)
+  images    MarketplaceImage[]
+  enquiries MarketplaceEnquiry[]
+
+  @@index([status, intent, category])
+  @@index([cityId, localityId])
+  @@index([isLeavingCampus])
+  @@index([sellerId])
+  @@map("marketplace_items")
+}
+
+model MarketplaceImage {
+  id        String   @id @default(cuid())
+  itemId    String   @map("item_id")
+  url       String
+  sortOrder Int      @default(0) @map("sort_order")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  item MarketplaceItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+
+  @@index([itemId, sortOrder])
+  @@map("marketplace_images")
+}
+
+model MarketplaceEnquiry {
+  id           String    @id @default(cuid())
+  itemId       String    @map("item_id")
+  senderId     String    @map("sender_id")
+  message      String
+  offeredPrice Int?      @map("offered_price")
+  sellerReply  String?   @map("seller_reply")
+  repliedAt    DateTime? @map("replied_at")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  item   MarketplaceItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  sender Profile         @relation(fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([itemId, createdAt])
+  @@index([senderId])
+  @@map("marketplace_enquiries")
+}
+
+model SavedListing {
+  id         String          @id @default(cuid())
+  userId     String          @map("user_id")
+  targetType SavedTargetType @map("target_type")
+  targetId   String          @map("target_id")
+  createdAt  DateTime        @default(now()) @map("created_at")
+
+  user Profile @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, targetType, targetId])
+  @@index([userId, targetType])
+  @@map("saved_listings")
+}
+
+// =============================================================================
+// MODULE C — STUDENT RELOCATION ASSISTANT
+// =============================================================================
+
+model RelocationPost {
+  id                  String              @id @default(cuid())
+  authorId            String              @map("author_id")
+  cityId              String              @map("city_id")
+  localityId          String              @map("locality_id")
+  title               String
+  description         String
+  addressHint         String              @map("address_hint")
+  accommodationType   AccommodationType   @map("accommodation_type")
+  vacancyDate         DateTime            @map("vacancy_date")
+  currentMonthlyRent  Int                 @map("current_monthly_rent")
+  securityDeposit     Int                 @map("security_deposit")
+  furnitureAvailable  Boolean             @default(false) @map("furniture_available")
+  furnitureDetails    String?             @map("furniture_details")
+  ownerApprovalStatus OwnerApprovalStatus @default(NOT_REQUESTED) @map("owner_approval_status")
+  status              ListingStatus       @default(ACTIVE)
+  createdAt           DateTime            @default(now()) @map("created_at")
+  updatedAt           DateTime            @updatedAt @map("updated_at")
+
+  author   Profile  @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  city     City     @relation(fields: [cityId], references: [id], onDelete: Restrict)
+  locality Locality @relation(fields: [localityId], references: [id], onDelete: Restrict)
+
+  @@index([status, cityId, localityId])
+  @@index([vacancyDate])
+  @@index([authorId])
+  @@map("relocation_posts")
+}
+
+// =============================================================================
+// MODULE D — STUDENT FINANCE & BUDGET MANAGER
+// =============================================================================
+
+model Budget {
+  id             String          @id @default(cuid())
+  userId         String          @map("user_id")
+  month          Int
+  year           Int
+  category       ExpenseCategory
+  limitAmount    Int             @map("limit_amount")
+  alertThreshold Int             @default(80) @map("alert_threshold")
+  createdAt      DateTime        @default(now()) @map("created_at")
+  updatedAt      DateTime        @updatedAt @map("updated_at")
+
+  user Profile @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, year, month, category])
+  @@index([userId, year, month])
+  @@map("budgets")
+}
+
+model Expense {
+  id          String          @id @default(cuid())
+  userId      String          @map("user_id")
+  type        TransactionType @default(EXPENSE)
+  category    ExpenseCategory
+  amount      Int
+  description String
+  merchant    String?
+  date        DateTime
+  createdAt   DateTime        @default(now()) @map("created_at")
+  updatedAt   DateTime        @updatedAt @map("updated_at")
+
+  user Profile @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, date])
+  @@index([userId, type, category])
+  @@map("expenses")
+}
+
+// =============================================================================
+// MODULE E — ACADEMIC RESOURCE HUB
+// =============================================================================
+
+model AcademicSubject {
+  id           String   @id @default(cuid())
+  universityId String   @map("university_id")
+  course       String
+  branch       String
+  academicYear Int      @map("academic_year")
+  semester     Int
+  subjectCode  String   @map("subject_code")
+  subjectName  String   @map("subject_name")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  university University         @relation(fields: [universityId], references: [id], onDelete: Cascade)
+  resources  AcademicResource[]
+
+  @@unique([universityId, subjectCode])
+  @@index([course, branch, semester])
+  @@map("academic_subjects")
+}
+
+model AcademicResource {
+  id                 String               @id @default(cuid())
+  subjectId          String               @map("subject_id")
+  collegeId          String?              @map("college_id")
+  uploaderId         String               @map("uploader_id")
+  approvedById       String?              @map("approved_by_id")
+  title              String
+  description        String?
+  resourceType       AcademicResourceType @map("resource_type")
+  examYear           Int?                 @map("exam_year")
+  fileUrl            String               @map("file_url")
+  fileSizeBytes      Int                  @default(0) @map("file_size_bytes")
+  copyrightAttested  Boolean              @default(false) @map("copyright_attested")
+  verificationStatus VerificationStatus   @default(PENDING) @map("verification_status")
+  rejectionReason    String?              @map("rejection_reason")
+  downloadsCount     Int                  @default(0) @map("downloads_count")
+  approvedAt         DateTime?            @map("approved_at")
+  createdAt          DateTime             @default(now()) @map("created_at")
+  updatedAt          DateTime             @updatedAt @map("updated_at")
+
+  subject    AcademicSubject  @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  college    College?         @relation(fields: [collegeId], references: [id], onDelete: SetNull)
+  uploader   Profile          @relation("ResourceUploader", fields: [uploaderId], references: [id], onDelete: Cascade)
+  approvedBy Profile?         @relation("ResourceApprover", fields: [approvedById], references: [id], onDelete: SetNull)
+  ratings    ResourceRating[]
+
+  @@index([verificationStatus, resourceType])
+  @@index([subjectId])
+  @@index([uploaderId])
+  @@map("academic_resources")
+}
+
+model ResourceRating {
+  id         String   @id @default(cuid())
+  resourceId String   @map("resource_id")
+  userId     String   @map("user_id")
+  rating     Int
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  resource AcademicResource @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+  user     Profile          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([resourceId, userId])
+  @@map("resource_ratings")
+}
+
+model AcademicAnnouncement {
+  id           String    @id @default(cuid())
+  universityId String    @map("university_id")
+  collegeId    String?   @map("college_id")
+  authorId     String    @map("author_id")
+  title        String
+  content      String
+  category     String    @default("Exam Update")
+  isPinned     Boolean   @default(false) @map("is_pinned")
+  expiresAt    DateTime? @map("expires_at")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  university University @relation(fields: [universityId], references: [id], onDelete: Cascade)
+  college    College?   @relation(fields: [collegeId], references: [id], onDelete: SetNull)
+  author     Profile    @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([universityId, isPinned, createdAt])
+  @@map("academic_announcements")
+}
+
+// =============================================================================
+// MODULE F — STUDENT COMMUNITY & CITY GUIDE
+// =============================================================================
+
+model CommunityPost {
+  id         String            @id @default(cuid())
+  authorId   String            @map("author_id")
+  cityId     String            @map("city_id")
+  localityId String?           @map("locality_id")
+  collegeId  String?           @map("college_id")
+  type       CommunityPostType
+  title      String
+  body       String
+  tags       String[]          @default([])
+  upvotes    Int               @default(0)
+  status     ListingStatus     @default(ACTIVE)
+  createdAt  DateTime          @default(now()) @map("created_at")
+  updatedAt  DateTime          @updatedAt @map("updated_at")
+
+  author   Profile            @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  city     City               @relation(fields: [cityId], references: [id], onDelete: Restrict)
+  locality Locality?          @relation(fields: [localityId], references: [id], onDelete: SetNull)
+  college  College?           @relation(fields: [collegeId], references: [id], onDelete: SetNull)
+  comments CommunityComment[]
+
+  @@index([status, type, cityId])
+  @@index([localityId])
+  @@index([collegeId])
+  @@map("community_posts")
+}
+
+model CommunityComment {
+  id        String        @id @default(cuid())
+  postId    String        @map("post_id")
+  authorId  String        @map("author_id")
+  body      String
+  status    ListingStatus @default(ACTIVE)
+  createdAt DateTime      @default(now()) @map("created_at")
+  updatedAt DateTime      @updatedAt @map("updated_at")
+
+  post   CommunityPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  author Profile       @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([postId, createdAt])
+  @@map("community_comments")
+}
+
+// =============================================================================
+// GOVERNANCE: REPORTS, NOTIFICATIONS, MODERATION & AUDIT LOGS
+// =============================================================================
+
+model UserReport {
+  id             String           @id @default(cuid())
+  reporterId     String           @map("reporter_id")
+  targetType     ReportTargetType @map("target_type")
+  targetId       String           @map("target_id")
+  reason         String
+  details        String?
+  status         ReportStatus     @default(OPEN)
+  resolutionNote String?          @map("resolution_note")
+  resolvedAt     DateTime?        @map("resolved_at")
+  createdAt      DateTime         @default(now()) @map("created_at")
+  updatedAt      DateTime         @updatedAt @map("updated_at")
+
+  reporter Profile @relation("ReportFiler", fields: [reporterId], references: [id], onDelete: Cascade)
+
+  @@index([status, targetType])
+  @@index([targetType, targetId])
+  @@map("user_reports")
+}
+
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String           @map("user_id")
+  type      NotificationType @default(SYSTEM)
+  title     String
+  body      String
+  link      String?
+  isRead    Boolean          @default(false) @map("is_read")
+  createdAt DateTime         @default(now()) @map("created_at")
+
+  user Profile @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead, createdAt])
+  @@map("notifications")
+}
+
+model ModerationAction {
+  id          String               @id @default(cuid())
+  moderatorId String               @map("moderator_id")
+  targetType  ModerationTargetType @map("target_type")
+  targetId    String               @map("target_id")
+  action      String
+  reason      String?
+  createdAt   DateTime             @default(now()) @map("created_at")
+
+  moderator Profile @relation(fields: [moderatorId], references: [id], onDelete: Cascade)
+
+  @@index([targetType, targetId])
+  @@index([moderatorId, createdAt])
+  @@map("moderation_actions")
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?  @map("actor_id")
+  action     String
+  entityType String   @map("entity_type")
+  entityId   String?  @map("entity_id")
+  metadata   Json?
+  ipAddress  String?  @map("ip_address")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  actor Profile? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([actorId, createdAt])
+  @@index([entityType, entityId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
