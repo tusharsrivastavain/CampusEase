@@ -2,14 +2,67 @@
 
 **Production-grade student lifestyle & support platform** built for students relocating to unfamiliar cities for higher education — starting with **Greater Noida, Uttar Pradesh, India** (Knowledge Park, Alpha 1/2, Delta 1/2, Jagat Farm, Pari Chowk).
 
-## Features (6 Integrated Modules)
-1. **Smart Accommodation Finder** (`/accommodation`) — Search/filter PGs, hostels, and shared flats by locality, college proximity, rent, gender, furnishing, food, Wi-Fi, zero brokerage, and verification status. Includes locality map overview, save favourites, enquiries, verified-stay reviews, reporting, and a **Property Owner Studio** (`/accommodation/owner`).
-2. **Student-to-Student Marketplace** (`/marketplace`) — Buy, sell, rent, or give away furniture, electronics, books & lab gear with the **Leaving Campus Sale** filter, wishlist, negotiation enquiries, and fraud reporting.
-3. **Student Relocation Assistant** (`/relocation`) — Announce vacating accommodation, discover replacement tenants, distinguish pending vs owner-approved transfers, interactive checklist, and moving expense calculator.
-4. **Student Finance & Budget Manager** (`/finance`) — Manual income/expense entries, category budgets, Recharts analytics (budget vs actual, breakdown pie, daily trend), overspending alerts, savings rate, and formula-safe CSV export. Never requests banking passwords, UPI PINs, or OTPs.
-5. **Academic Resource Hub** (`/academics`) — University/semester/subject-code search for PYQs, notes, syllabus, lab manuals, and viva banks with PDF uploads, copyright attestation, admin approval workflow, ratings, and announcements.
-6. **Student Community & City Guide** (`/community`) — Local food spots, Aqua Line metro tips, printing shops, peer Q&A, upvoting, replies, and reporting.
-7. **Admin & Moderation Console** (`/admin`) — Role-protected dashboard for user/owner verification, suspension, listing verification, resource approval, report triage, and immutable audit logs.
+![CampusEase Landing Page](docs/screenshots/01-landing.png)
+
+## Visual Walkthrough & User Flow
+
+All screenshots below are real captures taken directly from the running application against PostgreSQL 16 (no mockups).
+
+### 1. Student Registration (with Academic Profile)
+Students pick their **Course**, **Branch / Stream**, **Year / Semester**, and **College** during signup so the Academic Hub immediately tailors PYQs, notes, and lab manuals to them.
+
+![CampusEase Registration with Academic Profile](docs/screenshots/02-register.png)
+
+### 2. Student Dashboard Overview
+After signing in, students land on a unified overview showing monthly spending, remaining balance, savings rate, active budget alerts, quick actions, latest stays, marketplace deals, and university announcements.
+
+![CampusEase Student Dashboard](docs/screenshots/03-dashboard.png)
+
+### 3. Smart Accommodation Finder (`/accommodation`)
+Search and filter PGs, hostels, and shared flats by locality, college proximity, monthly rent, gender preference, food, Wi-Fi, zero brokerage, and honest verification status. Includes a Property Owner Studio (`/accommodation/owner`).
+
+![Smart Accommodation Finder](docs/screenshots/04-accommodation.png)
+
+### 4. Student-to-Student Marketplace & Leaving Campus Sale (`/marketplace`)
+Buy, sell, rent, or give away student essentials directly with seniors. Features the **Leaving Campus Sale** filter, wishlist, negotiation enquiries, and fraud reporting.
+
+![Student Marketplace](docs/screenshots/05-marketplace.png)
+
+### 5. Student Relocation Assistant (`/relocation`)
+Discover replacement rooms with explicit **Owner Approved** vs **Pending Owner Approval** badges, plan your move with an interactive checklist, and estimate shifting costs with the built-in moving expense calculator.
+
+![Student Relocation Assistant](docs/screenshots/06-relocation.png)
+
+### 6. Finance & Budget Manager (`/finance`)
+Track monthly income and expenses manually (never requests banking passwords, UPI PINs, or OTPs), set category budgets with overspending alerts, analyze spending with Recharts, and export formula-safe CSV reports.
+
+![Student Finance and Budget Manager](docs/screenshots/07-finance.png)
+
+### 7. Academic Resource Hub (`/academics`)
+Filter verified PYQs, notes, syllabus, and lab manuals by **Course**, **Branch / Stream**, **Year**, **Semester**, **Material Type**, and subject code — or click **Tailor to my course & year** to auto-apply your signup profile.
+
+![Academic Resource Hub](docs/screenshots/08-academics.png)
+
+### 8. Student Community & City Guide (`/community`)
+Local recommendations, affordable food spots, Aqua Line metro tips, late-night printing shops, peer Q&A, upvotes, and reporting tools tailored to Greater Noida localities.
+
+![Student Community and City Guide](docs/screenshots/09-community.png)
+
+### 9. Admin & Moderation Console (`/admin`)
+Role-protected dashboard for verifying property owners, reviewing listings, approving academic PDFs before publication, resolving user reports, suspending abusive accounts, and inspecting immutable audit logs.
+
+![Admin and Moderation Console](docs/screenshots/10-admin.png)
+
+---
+
+## Features Summary
+1. **Smart Accommodation Finder** (`/accommodation`) — Search/filter PGs, hostels, and shared flats, locality map overview, save favourites, enquiries, verified-stay reviews, reporting, and Property Owner Studio (`/accommodation/owner`).
+2. **Student-to-Student Marketplace** (`/marketplace`) — Buy/Sell/Rent/Free + Leaving Campus Sale, wishlist, negotiation enquiries, and fraud reporting.
+3. **Student Relocation Assistant** (`/relocation`) — Vacancy board, owner-approval distinction, checklist, and moving expense calculator.
+4. **Student Finance & Budget Manager** (`/finance`) — Manual income/expense entries, category budgets, Recharts analytics, alerts, savings rate, and CSV export.
+5. **Academic Resource Hub** (`/academics`) — Course/branch/year/semester/subject-code filtering, PDF uploads with copyright attestation, admin approval workflow, ratings, and announcements.
+6. **Student Community & City Guide** (`/community`) — Local food spots, transport info, printing shops, peer Q&A, upvotes, replies, and reporting.
+7. **Admin & Moderation Console** (`/admin`) — RBAC-protected governance, owner verification, listing/resource review, report triage, and audit logs.
 
 ## Tech Stack
 - **Frontend:** Next.js 15 (App Router), TypeScript (strict), Tailwind CSS v4, Lucide Icons, Recharts, Sonner, next-themes
